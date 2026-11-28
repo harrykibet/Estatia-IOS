@@ -132,7 +132,6 @@ public actor FirebaseUserRemoteDataSource: UserRemoteDataSource {
      * Migrates old array-based favorites before reading the canonical index.
      *
      * The callable is idempotent and processes at most 100 legacy IDs per call.
-     * @param userId Authenticated Firebase UID.
      */
     private func migrateLegacyFavorites() async throws {
         for _ in 0..<10 {
