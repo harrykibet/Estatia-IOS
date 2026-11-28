@@ -34,7 +34,10 @@ public actor FirebasePropertyRemoteDataSource: PropertyRemoteDataSource {
         property.contactEmail = nil
 
         // Only the authenticated owner loads the separately gated contact record.
-        if let uid = auth.currentUser?.uid, uid == property.ownerId {
+        if PropertyReadPolicy.canReadPrivateContact(
+            authenticatedUid: auth.currentUser?.uid,
+            propertyOwnerId: property.ownerId
+        ) {
             let contact = try await document
                 .collection("contact")
                 .document("info")
@@ -55,7 +58,10 @@ public actor FirebasePropertyRemoteDataSource: PropertyRemoteDataSource {
     public func searchProperties(query: String?, filters: PropertySearchFilters) async throws -> [PropertyModel] {
         // A caller may read all of their own listings, including unpublished
         // drafts. Other searches are constrained to the public active set.
-        let isCurrentOwnerQuery = filters.ownerId == auth.currentUser?.uid
+        let isCurrentOwnerQuery = PropertyReadPolicy.isOwnerScopedQuery(
+            authenticatedUid: auth.currentUser?.uid,
+            requestedOwnerId: filters.ownerId
+        )
         var ref: Query = db.collection(collectionName)
         if !isCurrentOwnerQuery {
             ref = ref.whereField("active", isEqualTo: true)
