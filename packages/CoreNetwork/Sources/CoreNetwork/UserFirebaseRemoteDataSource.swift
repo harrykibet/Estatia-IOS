@@ -70,9 +70,10 @@ public actor FirebaseUserRemoteDataSource: UserRemoteDataSource {
         guard Auth.auth().currentUser?.uid == id else {
             throw RemoteDataSourceError.missingUserId
         }
-        // Account deletion requires the backend-owned lifecycle and cleanup
-        // contract; direct deletion of the private users document is prohibited.
-        throw RemoteDataSourceError.emptyResponse
+        // Deleting the private account document without deleting Auth state,
+        // public profile data, favourites and owned resources is unsafe.
+        // This path stays disabled until the backend deletion lifecycle exists.
+        throw RemoteDataSourceError.backendLifecycleRequired
     }
 
     public func fetchFavoritePropertyIds(userId: String) async throws -> [String] {
