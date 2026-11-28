@@ -35,11 +35,22 @@ public actor FirebaseUserRemoteDataSource: UserRemoteDataSource {
             throw RemoteDataSourceError.emptyResponse
         }
 
+        let profileType = data["profileType"] as? String
+        let userType: UserType
+        switch profileType {
+        case "AGENT":
+            userType = .agent
+        case "PROPERTY_OWNER":
+            userType = .landlord
+        default:
+            userType = .tenant
+        }
+
         return User(
             userId: snapshot.documentID,
             name: data["displayName"] as? String,
             profilePictureUrl: data["profilePictureUrl"] as? String,
-            userType: .tenant,
+            userType: userType,
             verified: false,
             likedProperties: []
         )
@@ -59,6 +70,17 @@ public actor FirebaseUserRemoteDataSource: UserRemoteDataSource {
         }
         if let profilePictureUrl = user.profilePictureUrl {
             payload["profilePictureUrl"] = profilePictureUrl
+        }
+        switch user.userType {
+        case .tenant:
+            payload["profileType"] = "TENANT"
+        case .agent:
+            payload["profileType"] = "AGENT"
+        case .landlord:
+            payload["profileType"] = "PROPERTY_OWNER"
+        case .admin:
+            // ADMIN is a trusted privilege, not a public self-declared category.
+            break
         }
 
         let callable = functions.httpsCallable("syncUserProfile")
