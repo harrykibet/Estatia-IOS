@@ -10,6 +10,30 @@ public protocol PropertyRemoteDataSource: Sendable {
     func deleteProperty(id: String) async throws
 }
 
+/**
+ * Validates that a callable response confirms the requested listing entered
+ * the pending-review state. Kept pure so the client contract is unit-testable.
+ */
+public enum PropertyPublicationResponsePolicy {
+    public static func validate(_ rawResponse: Any, propertyId: String) throws {
+        guard
+            let response = rawResponse as? [String: Any],
+            response["propertyId"] as? String == propertyId,
+            response["publicationStatus"] as? String == "pending_review"
+        else {
+            throw RemoteDataSourceError.emptyResponse
+        }
+    }
+}
+
+public extension PropertyRemoteDataSource {
+    /// Retryable submission operation for an already-created inactive draft.
+    /// Non-Firebase and no-op sources must opt into a real implementation.
+    func submitPropertyForReview(id: String) async throws {
+        throw RemoteDataSourceError.backendLifecycleRequired
+    }
+}
+
 public final class NoopPropertyRemoteDataSource: PropertyRemoteDataSource {
     public init() {}
 
