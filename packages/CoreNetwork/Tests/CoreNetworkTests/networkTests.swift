@@ -122,6 +122,111 @@ import CoreModel
     #expect(PublicProfileCategoryMapper.userType(from: [:]) == .tenant)
 }
 
+
+@Test func propertyFirestoreWritePayloadExcludesPrivateAndServerOwnedFields() throws {
+    var property = PropertyModel()
+    property.title = "Public listing"
+    property.ownerId = "caller-selected-owner"
+    property.ownerName = "Unverified display name"
+    property.contactPhone = "+254700000001"
+    property.contactEmail = "private@example.test"
+    property.active = true
+    property.viewsCount = 999
+    property.matchScore = 0.99
+
+    let payload = PropertyFirestoreWritePayload(
+        property: property,
+        documentId: "property-1",
+        ownerId: "authenticated-owner",
+        isCreate: true
+    )
+    let data = try JSONEncoder().encode(payload)
+    let fields = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+    #expect(fields["ownerId"] as? String == "authenticated-owner")
+    #expect(fields["active"] as? Bool == false)
+    #expect(fields["title"] as? String == "Public listing")
+    #expect(fields["contactPhone"] == nil)
+    #expect(fields["contactEmail"] == nil)
+    #expect(fields["ownerName"] == nil)
+    #expect(fields["viewsCount"] == nil)
+    #expect(fields["matchScore"] == nil)
+}
+
+@Test func propertyFirestoreUpdatePayloadPreservesServerOwnedPublicationAndCreationFields() throws {
+    let payload = PropertyFirestoreWritePayload(
+        property: PropertyModel(),
+        documentId: "property-2",
+        ownerId: "authenticated-owner",
+        isCreate: false
+    )
+    let data = try JSONEncoder().encode(payload)
+    let fields = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+    #expect(fields["ownerId"] as? String == "authenticated-owner")
+    #expect(fields["active"] == nil)
+    #expect(fields["createdAt"] == nil)
+    #expect(fields["updatedAt"] != nil)
+}
+
+@Test func propertyContactPayloadUsesThePrivateContactDocumentFieldNames() throws {
+    var property = PropertyModel()
+    property.contactPhone = "  +254700000001  "
+    property.contactEmail = "  owner@example.test  "
+
+    let data = try JSONEncoder().encode(PropertyContactWritePayload(property: property))
+    let fields = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+    #expect(fields["phone"] as? String == "+254700000001")
+    #expect(fields["email"] as? String == "owner@example.test")
+    #expect(fields["contactPhone"] == nil)
+    #expect(fields["contactEmail"] == nil)
+}
+
+
+@Test func anonymousPropertyQueriesNeverBecomeOwnerScoped() {
+    #expect(!PropertyReadPolicy.isOwnerScopedQuery(
+        authenticatedUid: nil,
+        requestedOwnerId: nil
+    ))
+    #expect(!PropertyReadPolicy.isOwnerScopedQuery(
+        authenticatedUid: nil,
+        requestedOwnerId: "owner-1"
+    ))
+    #expect(!PropertyReadPolicy.isOwnerScopedQuery(
+        authenticatedUid: "user-1",
+        requestedOwnerId: nil
+    ))
+    #expect(PropertyReadPolicy.isOwnerScopedQuery(
+        authenticatedUid: "user-1",
+        requestedOwnerId: "user-1"
+    ))
+}
+
+@Test func privatePropertyContactRequiresTwoMatchingNonEmptyIdentities() {
+    #expect(!PropertyReadPolicy.canReadPrivateContact(
+        authenticatedUid: nil,
+        propertyOwnerId: nil
+    ))
+    #expect(!PropertyReadPolicy.canReadPrivateContact(
+        authenticatedUid: "user-1",
+        propertyOwnerId: nil
+    ))
+    #expect(!PropertyReadPolicy.canReadPrivateContact(
+        authenticatedUid: nil,
+        propertyOwnerId: "user-1"
+    ))
+    #expect(!PropertyReadPolicy.canReadPrivateContact(
+        authenticatedUid: "user-1",
+        propertyOwnerId: "user-2"
+    ))
+    #expect(PropertyReadPolicy.canReadPrivateContact(
+        authenticatedUid: "user-1",
+        propertyOwnerId: "user-1"
+    ))
+}
+
+
 private struct RecordedRequest: Sendable {
     let method: String
     let path: String
@@ -178,4 +283,37 @@ actor StubAPIClient: APIClient {
 
 private struct FavoriteBody: Codable {
     let propertyId: String
+}
+
+
+@Test func propertyPublicationResponsePolicyAcceptsOnlyTheMatchingPendingSubmission() throws {
+    try PropertyPublicationResponsePolicy.validate(
+        [
+            "propertyId": "property-123",
+            "publicationStatus": "pending_review",
+            "submitted": true
+        ] as [String: Any],
+        propertyId: "property-123"
+    )
+}
+
+@Test func propertyPublicationResponsePolicyRejectsMismatchedOrNonPendingResponses() {
+    #expect(throws: RemoteDataSourceError.self) {
+        try PropertyPublicationResponsePolicy.validate(
+            [
+                "propertyId": "another-property",
+                "publicationStatus": "pending_review"
+            ] as [String: Any],
+            propertyId: "property-123"
+        )
+    }
+    #expect(throws: RemoteDataSourceError.self) {
+        try PropertyPublicationResponsePolicy.validate(
+            [
+                "propertyId": "property-123",
+                "publicationStatus": "published"
+            ] as [String: Any],
+            propertyId: "property-123"
+        )
+    }
 }
