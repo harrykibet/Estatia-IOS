@@ -1,51 +1,102 @@
 import Foundation
 import CoreModel
 
-#if canImport(FirebaseFirestore)
+#if canImport(FirebaseFirestore) && canImport(FirebaseFunctions) && canImport(FirebaseAuth)
+import FirebaseAuth
 import FirebaseFirestore
+import FirebaseFunctions
 
-/// Actor isolation keeps the non-Sendable Firestore SDK handle inside one
-/// concurrency domain while satisfying UserRemoteDataSource's Sendable contract.
+/// The Firebase adapter reads public profile data separately from private user state.
 public actor FirebaseUserRemoteDataSource: UserRemoteDataSource {
     private let db: Firestore
-    private let collectionName: String
+    private let privateCollectionName: String
+    private let publicCollectionName: String
+    private let functions: Functions
 
-    public init(db: Firestore = Firestore.firestore(), collectionName: String = "users") {
+    public init(
+        db: Firestore = Firestore.firestore(),
+        functions: Functions = Functions.functions(),
+        privateCollectionName: String = "users",
+        publicCollectionName: String = "publicProfiles"
+    ) {
         self.db = db
-        self.collectionName = collectionName
+        self.functions = functions
+        self.privateCollectionName = privateCollectionName
+        self.publicCollectionName = publicCollectionName
     }
 
     public func fetchUser(id: String) async throws -> User {
-        let snapshot = try await db.collection(collectionName).document(id).getDocument()
-        return try snapshot.data(as: User.self)
+        let snapshot = try await db
+            .collection(publicCollectionName)
+            .document(id)
+            .getDocument()
+
+        guard let data = snapshot.data() else {
+            throw RemoteDataSourceError.emptyResponse
+        }
+
+        return User(
+            userId: snapshot.documentID,
+            name: data["displayName"] as? String,
+            profilePictureUrl: data["profilePictureUrl"] as? String,
+            userType: .tenant,
+            verified: false,
+            likedProperties: []
+        )
     }
 
     public func updateUser(_ user: User) async throws -> User {
         guard let userId = user.userId, !userId.isEmpty else {
             throw RemoteDataSourceError.missingUserId
         }
-        try db.collection(collectionName).document(userId).setData(from: user, merge: true)
+        guard Auth.auth().currentUser?.uid == userId else {
+            throw RemoteDataSourceError.missingUserId
+        }
+
+        var payload: [String: Any] = [:]
+        if let name = user.name {
+            payload["displayName"] = name
+        }
+        if let profilePictureUrl = user.profilePictureUrl {
+            payload["profilePictureUrl"] = profilePictureUrl
+        }
+
+        let callable = functions.httpsCallable("syncUserProfile")
+        _ = try await callable.call(payload)
         return user
     }
 
     public func deleteUser(id: String) async throws {
-        try await db.collection(collectionName).document(id).delete()
+        guard Auth.auth().currentUser?.uid == id else {
+            throw RemoteDataSourceError.missingUserId
+        }
+        // Account deletion requires the backend-owned lifecycle and cleanup
+        // contract; direct deletion of the private users document is prohibited.
+        throw RemoteDataSourceError.emptyResponse
     }
 
     public func fetchFavoritePropertyIds(userId: String) async throws -> [String] {
-        let snapshot = try await db.collection(collectionName).document(userId).getDocument()
-        let user = try snapshot.data(as: User.self)
-        return user.likedProperties
+        let snapshot = try await db
+            .collection(privateCollectionName)
+            .document(userId)
+            .getDocument()
+        return snapshot.data()?["likedProperties"] as? [String] ?? []
     }
 
     public func addFavoriteProperty(userId: String, propertyId: String) async throws {
-        try await db.collection(collectionName).document(userId).updateData([
+        guard Auth.auth().currentUser?.uid == userId else {
+            throw RemoteDataSourceError.missingUserId
+        }
+        try await db.collection(privateCollectionName).document(userId).updateData([
             "likedProperties": FieldValue.arrayUnion([propertyId])
         ])
     }
 
     public func removeFavoriteProperty(userId: String, propertyId: String) async throws {
-        try await db.collection(collectionName).document(userId).updateData([
+        guard Auth.auth().currentUser?.uid == userId else {
+            throw RemoteDataSourceError.missingUserId
+        }
+        try await db.collection(privateCollectionName).document(userId).updateData([
             "likedProperties": FieldValue.arrayRemove([propertyId])
         ])
     }
