@@ -25,7 +25,7 @@ public actor FirebaseUserRemoteDataSource: UserRemoteDataSource {
         self.publicCollectionName = publicCollectionName
     }
 
-    public func fetchUser(id: String) async throws -> User {
+    public func fetchUser(id: String) async throws -> CoreModel.User {
         let snapshot = try await db
             .collection(publicCollectionName)
             .document(id)
@@ -46,7 +46,7 @@ public actor FirebaseUserRemoteDataSource: UserRemoteDataSource {
             userType = .tenant
         }
 
-        return User(
+        return CoreModel.User(
             userId: snapshot.documentID,
             name: data["displayName"] as? String,
             profilePictureUrl: data["profilePictureUrl"] as? String,
@@ -56,7 +56,7 @@ public actor FirebaseUserRemoteDataSource: UserRemoteDataSource {
         )
     }
 
-    public func updateUser(_ user: User) async throws -> User {
+    public func updateUser(_ user: CoreModel.User) async throws -> CoreModel.User {
         guard let userId = user.userId, !userId.isEmpty else {
             throw RemoteDataSourceError.missingUserId
         }
