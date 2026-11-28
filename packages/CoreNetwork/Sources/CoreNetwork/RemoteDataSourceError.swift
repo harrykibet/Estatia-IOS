@@ -5,4 +5,5 @@ public enum RemoteDataSourceError: Error {
     case missingPropertyId
     case emptyResponse
     case backendLifecycleRequired
+    case legacyFavoriteMigrationIncomplete
 }

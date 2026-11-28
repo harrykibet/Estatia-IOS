@@ -99,29 +99,67 @@ public actor FirebaseUserRemoteDataSource: UserRemoteDataSource {
     }
 
     public func fetchFavoritePropertyIds(userId: String) async throws -> [String] {
+        try requireCurrentUser(userId)
+        try await migrateLegacyFavorites()
+
         let snapshot = try await db
             .collection(privateCollectionName)
             .document(userId)
-            .getDocument()
-        return snapshot.data()?["likedProperties"] as? [String] ?? []
+            .collection("likedproperties")
+            .getDocuments()
+        return snapshot.documents.map(\.documentID).sorted()
     }
 
     public func addFavoriteProperty(userId: String, propertyId: String) async throws {
-        guard Auth.auth().currentUser?.uid == userId else {
-            throw RemoteDataSourceError.missingUserId
-        }
-        try await db.collection(privateCollectionName).document(userId).updateData([
-            "likedProperties": FieldValue.arrayUnion([propertyId])
+        try requireCurrentUser(userId)
+        let callable = functions.httpsCallable("setPropertyLike")
+        _ = try await callable.call([
+            "propertyId": propertyId,
+            "liked": true
         ])
     }
 
     public func removeFavoriteProperty(userId: String, propertyId: String) async throws {
+        try requireCurrentUser(userId)
+        let callable = functions.httpsCallable("setPropertyLike")
+        _ = try await callable.call([
+            "propertyId": propertyId,
+            "liked": false
+        ])
+    }
+
+    /**
+     * Migrates old array-based favorites before reading the canonical index.
+     *
+     * The callable is idempotent and processes at most 100 legacy IDs per call.
+     */
+    private func migrateLegacyFavorites() async throws {
+        for _ in 0..<10 {
+            let callable = functions.httpsCallable("migrateLegacyPropertyLikes")
+            let result = try await callable.call([:])
+            guard
+                let data = result.data as? [String: Any],
+                let remainingValue = data["remaining"] as? NSNumber
+            else {
+                throw RemoteDataSourceError.emptyResponse
+            }
+
+            if remainingValue.intValue == 0 {
+                return
+            }
+        }
+
+        throw RemoteDataSourceError.legacyFavoriteMigrationIncomplete
+    }
+
+    /**
+     * Rejects profile and favorite operations against another user's account.
+     * @param userId Supplied user identifier.
+     */
+    private func requireCurrentUser(_ userId: String) throws {
         guard Auth.auth().currentUser?.uid == userId else {
             throw RemoteDataSourceError.missingUserId
         }
-        try await db.collection(privateCollectionName).document(userId).updateData([
-            "likedProperties": FieldValue.arrayRemove([propertyId])
-        ])
     }
 }
 #endif
