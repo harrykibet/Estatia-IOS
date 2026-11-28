@@ -113,6 +113,15 @@ jobs:
           exit 1
         fi
 
+        # Keep the iOS production app aligned with Backend .firebaserc and
+        # the Web SDK configuration. Only the public project ID is logged.
+        FIREBASE_PROJECT_ID="$(/usr/libexec/PlistBuddy -c 'Print :PROJECT_ID' "$PLIST_PATH")"
+        if [ "$FIREBASE_PROJECT_ID" != "firestore-72e4c" ]; then
+          echo "::error::Firebase plist project ID does not match the Backend/Web production project."
+          exit 1
+        fi
+
+        echo "Verified production Firebase project ID: $FIREBASE_PROJECT_ID."
         echo "Firebase plist restored and validated."
 
     # =========================
