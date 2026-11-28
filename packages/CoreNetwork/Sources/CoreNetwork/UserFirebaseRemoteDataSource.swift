@@ -35,16 +35,7 @@ public actor FirebaseUserRemoteDataSource: UserRemoteDataSource {
             throw RemoteDataSourceError.emptyResponse
         }
 
-        let profileType = data["profileType"] as? String
-        let userType: UserType
-        switch profileType {
-        case "AGENT":
-            userType = .agent
-        case "PROPERTY_OWNER":
-            userType = .landlord
-        default:
-            userType = .tenant
-        }
+        let userType = PublicProfileCategoryMapper.userType(from: data)
 
         return CoreModel.User(
             userId: snapshot.documentID,
@@ -73,11 +64,11 @@ public actor FirebaseUserRemoteDataSource: UserRemoteDataSource {
         }
         switch user.userType {
         case .tenant:
-            payload["profileType"] = "TENANT"
+            payload["profileCategory"] = "TENANT"
         case .agent:
-            payload["profileType"] = "AGENT"
+            payload["profileCategory"] = "AGENT"
         case .landlord:
-            payload["profileType"] = "PROPERTY_OWNER"
+            payload["profileCategory"] = "PROPERTY_OWNER"
         case .admin:
             // ADMIN is a trusted privilege, not a public self-declared category.
             break

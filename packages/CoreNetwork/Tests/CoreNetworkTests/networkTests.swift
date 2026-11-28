@@ -113,6 +113,15 @@ import CoreModel
     #expect(payload.propertyId == "prop-9")
 }
 
+@Test func publicProfileCategoryMapperUsesOnlyTheNonAuthoritativeCategoryField() {
+    #expect(PublicProfileCategoryMapper.userType(from: ["profileCategory": "AGENT"]) == .agent)
+    #expect(PublicProfileCategoryMapper.userType(from: ["profileCategory": "PROPERTY_OWNER"]) == .landlord)
+    #expect(PublicProfileCategoryMapper.userType(from: ["profileCategory": "TENANT"]) == .tenant)
+    #expect(PublicProfileCategoryMapper.userType(from: ["profileType": "PROPERTY_OWNER"]) == .tenant)
+    #expect(PublicProfileCategoryMapper.userType(from: ["userType": "ADMIN"]) == .tenant)
+    #expect(PublicProfileCategoryMapper.userType(from: [:]) == .tenant)
+}
+
 private struct RecordedRequest: Sendable {
     let method: String
     let path: String
