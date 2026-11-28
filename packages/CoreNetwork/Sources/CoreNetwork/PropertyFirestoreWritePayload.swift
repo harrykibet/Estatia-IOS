@@ -14,7 +14,7 @@ struct PropertyFirestoreWritePayload: Encodable {
     let imageUrl: [String]
     let videoUrl: [String]
     let directVideoUrls: [String]?
-    let hlsUrl: String?
+    let hlsUrl: [String]?
     let video: Bool
     let latitude: Double?
     let longitude: Double?
