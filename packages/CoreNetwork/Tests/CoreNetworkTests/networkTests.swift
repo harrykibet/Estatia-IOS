@@ -183,6 +183,50 @@ import CoreModel
     #expect(fields["contactEmail"] == nil)
 }
 
+
+@Test func anonymousPropertyQueriesNeverBecomeOwnerScoped() {
+    #expect(!PropertyReadPolicy.isOwnerScopedQuery(
+        authenticatedUid: nil,
+        requestedOwnerId: nil
+    ))
+    #expect(!PropertyReadPolicy.isOwnerScopedQuery(
+        authenticatedUid: nil,
+        requestedOwnerId: "owner-1"
+    ))
+    #expect(!PropertyReadPolicy.isOwnerScopedQuery(
+        authenticatedUid: "user-1",
+        requestedOwnerId: nil
+    ))
+    #expect(PropertyReadPolicy.isOwnerScopedQuery(
+        authenticatedUid: "user-1",
+        requestedOwnerId: "user-1"
+    ))
+}
+
+@Test func privatePropertyContactRequiresTwoMatchingNonEmptyIdentities() {
+    #expect(!PropertyReadPolicy.canReadPrivateContact(
+        authenticatedUid: nil,
+        propertyOwnerId: nil
+    ))
+    #expect(!PropertyReadPolicy.canReadPrivateContact(
+        authenticatedUid: "user-1",
+        propertyOwnerId: nil
+    ))
+    #expect(!PropertyReadPolicy.canReadPrivateContact(
+        authenticatedUid: nil,
+        propertyOwnerId: "user-1"
+    ))
+    #expect(!PropertyReadPolicy.canReadPrivateContact(
+        authenticatedUid: "user-1",
+        propertyOwnerId: "user-2"
+    ))
+    #expect(PropertyReadPolicy.canReadPrivateContact(
+        authenticatedUid: "user-1",
+        propertyOwnerId: "user-1"
+    ))
+}
+
+
 private struct RecordedRequest: Sendable {
     let method: String
     let path: String
