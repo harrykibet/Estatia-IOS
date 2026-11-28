@@ -122,6 +122,67 @@ import CoreModel
     #expect(PublicProfileCategoryMapper.userType(from: [:]) == .tenant)
 }
 
+
+@Test func propertyFirestoreWritePayloadExcludesPrivateAndServerOwnedFields() throws {
+    var property = PropertyModel()
+    property.title = "Public listing"
+    property.ownerId = "caller-selected-owner"
+    property.ownerName = "Unverified display name"
+    property.contactPhone = "+254700000001"
+    property.contactEmail = "private@example.test"
+    property.active = true
+    property.viewsCount = 999
+    property.matchScore = 0.99
+
+    let payload = PropertyFirestoreWritePayload(
+        property: property,
+        documentId: "property-1",
+        ownerId: "authenticated-owner",
+        isCreate: true
+    )
+    let data = try JSONEncoder().encode(payload)
+    let fields = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+    #expect(fields["ownerId"] as? String == "authenticated-owner")
+    #expect(fields["active"] as? Bool == false)
+    #expect(fields["title"] as? String == "Public listing")
+    #expect(fields["contactPhone"] == nil)
+    #expect(fields["contactEmail"] == nil)
+    #expect(fields["ownerName"] == nil)
+    #expect(fields["viewsCount"] == nil)
+    #expect(fields["matchScore"] == nil)
+}
+
+@Test func propertyFirestoreUpdatePayloadPreservesServerOwnedPublicationAndCreationFields() throws {
+    let payload = PropertyFirestoreWritePayload(
+        property: PropertyModel(),
+        documentId: "property-2",
+        ownerId: "authenticated-owner",
+        isCreate: false
+    )
+    let data = try JSONEncoder().encode(payload)
+    let fields = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+    #expect(fields["ownerId"] as? String == "authenticated-owner")
+    #expect(fields["active"] == nil)
+    #expect(fields["createdAt"] == nil)
+    #expect(fields["updatedAt"] != nil)
+}
+
+@Test func propertyContactPayloadUsesThePrivateContactDocumentFieldNames() throws {
+    var property = PropertyModel()
+    property.contactPhone = "  +254700000001  "
+    property.contactEmail = "  owner@example.test  "
+
+    let data = try JSONEncoder().encode(PropertyContactWritePayload(property: property))
+    let fields = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+    #expect(fields["phone"] as? String == "+254700000001")
+    #expect(fields["email"] as? String == "owner@example.test")
+    #expect(fields["contactPhone"] == nil)
+    #expect(fields["contactEmail"] == nil)
+}
+
 private struct RecordedRequest: Sendable {
     let method: String
     let path: String
