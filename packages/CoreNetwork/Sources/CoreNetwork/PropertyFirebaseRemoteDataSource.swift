@@ -1,42 +1,65 @@
 import Foundation
 import CoreModel
 
-#if canImport(FirebaseFirestore)
+#if canImport(FirebaseFirestore) && canImport(FirebaseAuth)
+import FirebaseAuth
 import FirebaseFirestore
 
-/// Actor isolation keeps the non-Sendable Firestore SDK handle inside one
+/// Actor isolation keeps the non-Sendable Firebase SDK handles inside one
 /// concurrency domain while satisfying PropertyRemoteDataSource's Sendable contract.
 public actor FirebasePropertyRemoteDataSource: PropertyRemoteDataSource {
     private let db: Firestore
+    private let auth: Auth
     private let collectionName: String
 
-    public init(db: Firestore = Firestore.firestore(), collectionName: String = "properties") {
+    public init(
+        db: Firestore = Firestore.firestore(),
+        auth: Auth = Auth.auth(),
+        collectionName: String = "properties"
+    ) {
         self.db = db
+        self.auth = auth
         self.collectionName = collectionName
     }
 
     public func fetchProperty(id: String) async throws -> PropertyModel {
-        let snapshot = try await db.collection(collectionName).document(id).getDocument()
+        let document = db.collection(collectionName).document(id)
+        let snapshot = try await document.getDocument()
         var property = try snapshot.data(as: PropertyModel.self)
-        if property.id == nil {
-            property.id = snapshot.documentID
+        property.id = property.id ?? snapshot.documentID
+
+        // Legacy public documents may still contain contact fields. Never surface
+        // those values from the public parent document.
+        property.contactPhone = nil
+        property.contactEmail = nil
+
+        // Only the authenticated owner loads the separately gated contact record.
+        if let uid = auth.currentUser?.uid, uid == property.ownerId {
+            let contact = try await document
+                .collection("contact")
+                .document("info")
+                .getDocument()
+            property.contactPhone = contact.data()?["phone"] as? String
+            property.contactEmail = contact.data()?["email"] as? String
         }
         return property
     }
 
     public func fetchProperties() async throws -> [PropertyModel] {
-        let snapshot = try await db.collection(collectionName).getDocuments()
-        return snapshot.documents.compactMap { document in
-            var property = try? document.data(as: PropertyModel.self)
-            if property?.id == nil {
-                property?.id = document.documentID
-            }
-            return property
-        }
+        let snapshot = try await db.collection(collectionName)
+            .whereField("active", isEqualTo: true)
+            .getDocuments()
+        return snapshot.documents.compactMap(decodePublicProperty)
     }
 
     public func searchProperties(query: String?, filters: PropertySearchFilters) async throws -> [PropertyModel] {
+        // A caller may read all of their own listings, including unpublished
+        // drafts. Other searches are constrained to the public active set.
+        let isCurrentOwnerQuery = filters.ownerId == auth.currentUser?.uid
         var ref: Query = db.collection(collectionName)
+        if !isCurrentOwnerQuery {
+            ref = ref.whereField("active", isEqualTo: true)
+        }
         if let ownerId = filters.ownerId, !ownerId.isEmpty {
             ref = ref.whereField("ownerId", isEqualTo: ownerId)
         }
@@ -68,22 +91,32 @@ public actor FirebasePropertyRemoteDataSource: PropertyRemoteDataSource {
         }
 
         let snapshot = try await ref.getDocuments()
-        return snapshot.documents.compactMap { document in
-            var property = try? document.data(as: PropertyModel.self)
-            if property?.id == nil {
-                property?.id = document.documentID
-            }
-            return property
-        }
+        return snapshot.documents.compactMap(decodePublicProperty)
     }
 
     public func createProperty(_ property: PropertyModel) async throws -> PropertyModel {
+        let uid = try authenticatedUserId()
+        try validateRequestedOwner(property.ownerId, authenticatedUid: uid)
+
+        let documentId = property.id?.isEmpty == false ? property.id! : UUID().uuidString
+        let document = db.collection(collectionName).document(documentId)
+
         var mutable = property
-        let doc = db.collection(collectionName).document(property.id ?? UUID().uuidString)
-        try doc.setData(from: mutable, merge: true)
-        if mutable.id == nil {
-            mutable.id = doc.documentID
-        }
+        mutable.id = documentId
+        mutable.ownerId = uid
+        mutable.active = false
+        mutable.viewsCount = nil
+
+        let payload = PropertyFirestoreWritePayload(
+            property: mutable,
+            documentId: documentId,
+            ownerId: uid,
+            isCreate: true
+        )
+        try document.setData(from: payload, merge: false)
+        try document.collection("contact")
+            .document("info")
+            .setData(from: PropertyContactWritePayload(property: mutable), merge: false)
         return mutable
     }
 
@@ -91,12 +124,75 @@ public actor FirebasePropertyRemoteDataSource: PropertyRemoteDataSource {
         guard let propertyId = property.id, !propertyId.isEmpty else {
             throw RemoteDataSourceError.missingPropertyId
         }
-        try db.collection(collectionName).document(propertyId).setData(from: property, merge: true)
-        return property
+        let uid = try authenticatedUserId()
+        try validateRequestedOwner(property.ownerId, authenticatedUid: uid)
+
+        let document = db.collection(collectionName).document(propertyId)
+        let snapshot = try await document.getDocument()
+        guard snapshot.exists else {
+            throw RemoteDataSourceError.missingPropertyId
+        }
+        guard snapshot.data()?["ownerId"] as? String == uid else {
+            throw RemoteDataSourceError.notPropertyOwner
+        }
+
+        var mutable = property
+        mutable.ownerId = uid
+        if let active = snapshot.data()?["active"] as? Bool {
+            mutable.active = active
+        }
+
+        let payload = PropertyFirestoreWritePayload(
+            property: mutable,
+            documentId: propertyId,
+            ownerId: uid,
+            isCreate: false
+        )
+        // merge=true preserves server-owned active/moderation and engagement fields.
+        try document.setData(from: payload, merge: true)
+        try document.collection("contact")
+            .document("info")
+            .setData(from: PropertyContactWritePayload(property: mutable), merge: true)
+        return mutable
     }
 
     public func deleteProperty(id: String) async throws {
-        try await db.collection(collectionName).document(id).delete()
+        let uid = try authenticatedUserId()
+        let document = db.collection(collectionName).document(id)
+        let snapshot = try await document.getDocument()
+        guard snapshot.exists else {
+            throw RemoteDataSourceError.missingPropertyId
+        }
+        guard snapshot.data()?["ownerId"] as? String == uid else {
+            throw RemoteDataSourceError.notPropertyOwner
+        }
+
+        // Firestore does not cascade-delete subcollections.
+        try await document.collection("contact").document("info").delete()
+        try await document.delete()
+    }
+
+    private func authenticatedUserId() throws -> String {
+        guard let uid = auth.currentUser?.uid, !uid.isEmpty else {
+            throw RemoteDataSourceError.missingUserId
+        }
+        return uid
+    }
+
+    private func validateRequestedOwner(_ requestedOwnerId: String?, authenticatedUid: String) throws {
+        guard requestedOwnerId == nil || requestedOwnerId == authenticatedUid else {
+            throw RemoteDataSourceError.notPropertyOwner
+        }
+    }
+
+    private func decodePublicProperty(_ document: QueryDocumentSnapshot) -> PropertyModel? {
+        guard var property = try? document.data(as: PropertyModel.self) else {
+            return nil
+        }
+        property.id = property.id ?? document.documentID
+        property.contactPhone = nil
+        property.contactEmail = nil
+        return property
     }
 }
 #endif
