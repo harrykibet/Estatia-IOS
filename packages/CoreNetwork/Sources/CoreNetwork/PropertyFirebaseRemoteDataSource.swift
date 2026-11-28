@@ -119,10 +119,18 @@ public actor FirebasePropertyRemoteDataSource: PropertyRemoteDataSource {
             ownerId: uid,
             isCreate: true
         )
-        try document.setData(from: payload, merge: false)
-        try document.collection("contact")
+        let contactDocument = document
+            .collection("contact")
             .document("info")
-            .setData(from: PropertyContactWritePayload(property: mutable), merge: false)
+        let batch = db.batch()
+        try batch.setData(from: payload, forDocument: document, merge: false)
+        try batch.setData(
+            from: PropertyContactWritePayload(property: mutable),
+            forDocument: contactDocument,
+            merge: false
+        )
+        // The public draft and its private contact child are created atomically.
+        try await batch.commit()
         return mutable
     }
 
@@ -155,10 +163,18 @@ public actor FirebasePropertyRemoteDataSource: PropertyRemoteDataSource {
             isCreate: false
         )
         // merge=true preserves server-owned active/moderation and engagement fields.
-        try document.setData(from: payload, merge: true)
-        try document.collection("contact")
+        let contactDocument = document
+            .collection("contact")
             .document("info")
-            .setData(from: PropertyContactWritePayload(property: mutable), merge: true)
+        let batch = db.batch()
+        try batch.setData(from: payload, forDocument: document, merge: true)
+        try batch.setData(
+            from: PropertyContactWritePayload(property: mutable),
+            forDocument: contactDocument,
+            merge: true
+        )
+        // Listing edits and their private contact changes commit together.
+        try await batch.commit()
         return mutable
     }
 
