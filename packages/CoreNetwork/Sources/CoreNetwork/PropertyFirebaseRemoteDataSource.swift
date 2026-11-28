@@ -1,24 +1,28 @@
 import Foundation
 import CoreModel
 
-#if canImport(FirebaseFirestore) && canImport(FirebaseAuth)
+#if canImport(FirebaseFirestore) && canImport(FirebaseAuth) && canImport(FirebaseFunctions)
 import FirebaseAuth
 import FirebaseFirestore
+import FirebaseFunctions
 
 /// Actor isolation keeps the non-Sendable Firebase SDK handles inside one
 /// concurrency domain while satisfying PropertyRemoteDataSource's Sendable contract.
 public actor FirebasePropertyRemoteDataSource: PropertyRemoteDataSource {
     private let db: Firestore
     private let auth: Auth
+    private let functions: Functions
     private let collectionName: String
 
     public init(
         db: Firestore = Firestore.firestore(),
         auth: Auth = Auth.auth(),
+        functions: Functions = Functions.functions(),
         collectionName: String = "properties"
     ) {
         self.db = db
         self.auth = auth
+        self.functions = functions
         self.collectionName = collectionName
     }
 
@@ -132,6 +136,28 @@ public actor FirebasePropertyRemoteDataSource: PropertyRemoteDataSource {
         // The public draft and its private contact child are created atomically.
         try await batch.commit()
         return mutable
+    }
+
+    /// Requests backend moderation for a fully uploaded owner-bound draft.
+    ///
+    /// This operation can be retried independently; it does not upload or mutate
+    /// the listing. The backend verifies owner identity, contact data, required
+    /// fields and Storage object ownership paths before accepting the submission.
+    public func submitPropertyForReview(id: String) async throws {
+        guard !id.isEmpty else {
+            throw RemoteDataSourceError.missingPropertyId
+        }
+        guard let uid = auth.currentUser?.uid, !uid.isEmpty else {
+            throw RemoteDataSourceError.missingUserId
+        }
+
+        let result = try await functions
+            .httpsCallable("submitPropertyForReview")
+            .call(["propertyId": id])
+        try PropertyPublicationResponsePolicy.validate(
+            result.data,
+            propertyId: id
+        )
     }
 
     public func updateProperty(_ property: PropertyModel) async throws -> PropertyModel {
