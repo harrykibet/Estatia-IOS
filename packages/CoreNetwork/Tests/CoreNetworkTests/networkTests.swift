@@ -284,3 +284,36 @@ actor StubAPIClient: APIClient {
 private struct FavoriteBody: Codable {
     let propertyId: String
 }
+
+
+@Test func propertyPublicationResponsePolicyAcceptsOnlyTheMatchingPendingSubmission() throws {
+    try PropertyPublicationResponsePolicy.validate(
+        [
+            "propertyId": "property-123",
+            "publicationStatus": "pending_review",
+            "submitted": true
+        ] as [String: Any],
+        propertyId: "property-123"
+    )
+}
+
+@Test func propertyPublicationResponsePolicyRejectsMismatchedOrNonPendingResponses() {
+    #expect(throws: RemoteDataSourceError.self) {
+        try PropertyPublicationResponsePolicy.validate(
+            [
+                "propertyId": "another-property",
+                "publicationStatus": "pending_review"
+            ] as [String: Any],
+            propertyId: "property-123"
+        )
+    }
+    #expect(throws: RemoteDataSourceError.self) {
+        try PropertyPublicationResponsePolicy.validate(
+            [
+                "propertyId": "property-123",
+                "publicationStatus": "published"
+            ] as [String: Any],
+            propertyId: "property-123"
+        )
+    }
+}
