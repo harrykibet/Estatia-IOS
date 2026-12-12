@@ -80,7 +80,9 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
         )
         let result = try await currentUser.link(with: credential)
 
-        let displayName = normalizedAppleDisplayName(fullName)
+        let displayName = currentUser.displayName?.isEmpty == false
+            ? nil
+            : normalizedAppleDisplayName(fullName)
         try await synchronizePublicProfile(
             result.user,
             initialDisplayName: displayName
@@ -115,7 +117,7 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
         _ user: FirebaseAuth.User,
         initialDisplayName: String? = nil
     ) async throws {
-        guard !synchronizedUIDs.contains(user.uid) else {
+        guard !synchronizedUIDs.contains(user.uid) || initialDisplayName != nil else {
             return
         }
 
