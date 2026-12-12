@@ -41,7 +41,27 @@ public struct LoginView: View {
 
     public var body: some View {
 
-        VStack {
+        VStack(spacing: 16) {
+            AppleSignInButton(
+                isLoading: viewModel.uiState.isLoading
+            ) { idToken, rawNonce, displayName in
+                guard let session = await viewModel.signInWithApple(
+                    idToken: idToken,
+                    rawNonce: rawNonce,
+                    displayName: displayName
+                ) else {
+                    return
+                }
+
+                onAuthSessionReceived(session)
+            }
+
+            if let errorMessage = viewModel.uiState.errorMessage {
+                Text(errorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+            }
 
             Button("Login") {
 
@@ -65,5 +85,6 @@ public struct LoginView: View {
                 onForgotPasswordTapped()
             }
         }
+        .padding(24)
     }
 }
