@@ -96,5 +96,5 @@ private struct AuthCredentials: Codable {
 private struct SignUpPayload: Codable {
     let email: String
     let password: String
-    let fullName: PersonNameComponents?
+    let displayName: String?
 }
