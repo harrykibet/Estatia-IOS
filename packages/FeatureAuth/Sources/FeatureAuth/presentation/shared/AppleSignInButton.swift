@@ -58,14 +58,14 @@ enum AppleSignInNonce {
 @MainActor
 public struct AppleSignInButton: View {
     private let isLoading: Bool
-    private let onSignIn: @MainActor (String, String, String?) async -> Void
+    private let onSignIn: @MainActor (String, String, PersonNameComponents?) async -> Void
 
     @State private var currentNonce: String?
     @State private var errorMessage: String?
 
     public init(
         isLoading: Bool = false,
-        onSignIn: @escaping @MainActor (String, String, String?) async -> Void
+        onSignIn: @escaping @MainActor (String, String, PersonNameComponents?) async -> Void
     ) {
         self.isLoading = isLoading
         self.onSignIn = onSignIn
@@ -144,17 +144,15 @@ public struct AppleSignInButton: View {
                     return
                 }
 
-                let displayName = appleCredential.fullName.flatMap { components in
-                    let value = PersonNameComponentsFormatter()
-                        .string(from: components)
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                    return value.isEmpty ? nil : value
-                }
+                // Pass Apple's original PersonNameComponents unchanged. Firebase's
+                // Apple credential initializer requires them because Apple may
+                // return the user's name only during the first authorization.
+                let fullName = appleCredential.fullName
 
                 // Consume the nonce before invoking asynchronous application code.
                 currentNonce = nil
                 errorMessage = nil
-                await onSignIn(idToken, rawNonce, displayName)
+                await onSignIn(idToken, rawNonce, fullName)
             }
         }
     }
