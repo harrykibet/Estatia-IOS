@@ -40,7 +40,6 @@
 		5AEDBD882F6F197700F773A3 /* CoreTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 5AEDBD872F6F197700F773A3 /* CoreTesting */; };
 		5AEDBD8B2F6F19A800F773A3 /* CoreUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5AEDBD8A2F6F19A800F773A3 /* CoreUI */; };
 		5AEDBD8E2F6F19E200F773A3 /* FeatureAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 5AEDBD8D2F6F19E200F773A3 /* FeatureAuth */; };
-		A9B8C7D6E5F40123456789AC /* FeatureAuth in estatiaTests Frameworks */ = {isa = PBXBuildFile; productRef = A9B8C7D6E5F40123456789AB /* FeatureAuth for estatiaTests */; };
 		5AEDBD912F6F1A1F00F773A3 /* FeatureChats in Frameworks */ = {isa = PBXBuildFile; productRef = 5AEDBD902F6F1A1F00F773A3 /* FeatureChats */; };
 		5AEDBD942F6F1A5700F773A3 /* FeatureComments in Frameworks */ = {isa = PBXBuildFile; productRef = 5AEDBD932F6F1A5700F773A3 /* FeatureComments */; };
 		5AEDBD972F6F1A8E00F773A3 /* FeatureFavorites in Frameworks */ = {isa = PBXBuildFile; productRef = 5AEDBD962F6F1A8E00F773A3 /* FeatureFavorites */; };
@@ -168,7 +167,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A9B8C7D6E5F40123456789AC /* FeatureAuth in estatiaTests Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -291,7 +289,6 @@
 			);
 			name = estatiaTests;
 			packageProductDependencies = (
-				A9B8C7D6E5F40123456789AB /* FeatureAuth for estatiaTests */,
 			);
 			productName = estatiaTests;
 			productReference = 5AA8A6602DC3952200F71CEF /* estatiaTests.xctest */;
@@ -1022,10 +1019,6 @@
 			productName = CoreUI;
 		};
 		5AEDBD8D2F6F19E200F773A3 /* FeatureAuth */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = FeatureAuth;
-		};
-		A9B8C7D6E5F40123456789AB /* FeatureAuth for estatiaTests */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FeatureAuth;
 		};
