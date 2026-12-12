@@ -32,7 +32,7 @@ public final class AuthRestRemoteDataSource: AuthRemoteDataSource {
     public func signUp(
         email: String,
         password: String,
-        displayName: String?
+        fullName: PersonNameComponents?
     ) async throws -> AuthSession {
         let payload = SignUpPayload(
             email: email,
@@ -50,7 +50,7 @@ public final class AuthRestRemoteDataSource: AuthRemoteDataSource {
     public func signInWithApple(
         idToken: String,
         rawNonce: String,
-        displayName: String?
+        fullName: PersonNameComponents?
     ) async throws -> AuthSession {
         // Apple identity is currently exchanged through Firebase Auth/GIP.
         // Do not send raw Apple tokens to the Estatia REST API.
@@ -60,7 +60,7 @@ public final class AuthRestRemoteDataSource: AuthRemoteDataSource {
     public func linkAppleAccount(
         idToken: String,
         rawNonce: String,
-        displayName: String?
+        fullName: PersonNameComponents?
     ) async throws -> AuthSession {
         throw AuthRemoteDataSourceError.identityProviderNotSupported
     }
@@ -96,5 +96,5 @@ private struct AuthCredentials: Codable {
 private struct SignUpPayload: Codable {
     let email: String
     let password: String
-    let displayName: String?
+    let fullName: PersonNameComponents?
 }
