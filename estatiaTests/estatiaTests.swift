@@ -6,12 +6,23 @@
 //
 
 import Testing
+import FeatureAuth
 @testable import estatia
 
 struct estatiaTests {
 
-    @Test func example() async throws {
-        // Write your test here and use APIs like `#expect(...)` to check expected conditions.
+    @Test func appleNonceIsCryptographicallyRandomAndHashedForApple() throws {
+        let first = try AppleSignInNonce.makeRawNonce()
+        let second = try AppleSignInNonce.makeRawNonce()
+
+        #expect(first.count == 32)
+        #expect(second.count == 32)
+        #expect(first != second)
+
+        let hashed = AppleSignInNonce.sha256(first)
+        #expect(hashed.count == 64)
+        #expect(hashed != first)
+        #expect(hashed == AppleSignInNonce.sha256(first))
     }
 
 }
