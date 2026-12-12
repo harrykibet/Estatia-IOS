@@ -16,7 +16,8 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../CoreAppData"),
-        .package(path: "../CoreDesignSystem")
+        .package(path: "../CoreDesignSystem"),
+        .package(path: "../CoreSecurity")
     ],
     targets: [
         .target(
@@ -26,7 +27,8 @@ let package = Package(
                     name: "CoreAppData",
                     package: "CoreAppData"
                 ),
-                .product(name: "CoreDesignSystem", package: "CoreDesignSystem")
+                .product(name: "CoreDesignSystem", package: "CoreDesignSystem"),
+                .product(name: "CoreSecurity", package: "CoreSecurity")
             ],
             path: "Sources/FeatureAuth",
             resources: [
