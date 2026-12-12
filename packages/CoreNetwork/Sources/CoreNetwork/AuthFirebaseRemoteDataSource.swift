@@ -24,7 +24,7 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
     public func signUp(
         email: String,
         password: String,
-        fullName: PersonNameComponents?
+        displayName: String?
     ) async throws -> AuthSession {
         let result = try await Auth.auth().createUser(
             withEmail: email,
@@ -131,8 +131,21 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
         synchronizedUIDs.insert(user.uid)
     }
 
+    private func normalizedAppleDisplayName(
+        _ fullName: PersonNameComponents?
+    ) -> String? {
+        guard let fullName else {
+            return nil
+        }
+
+        let value = PersonNameComponentsFormatter()
+            .string(from: fullName)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
+    }
+
     private func applyAppleDisplayName(
-        _ fullName: PersonNameComponents?,
+        _ displayName: String?,
         to user: FirebaseAuth.User
     ) async throws {
         guard
