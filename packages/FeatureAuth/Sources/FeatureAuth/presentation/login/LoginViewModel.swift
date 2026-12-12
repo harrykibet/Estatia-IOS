@@ -33,7 +33,38 @@ public final class LoginViewModel: ObservableObject {
         self.authRepository = authRepository
     }
 
-    // MARK: - Login
+    // MARK: - Apple Authentication
+
+    public func signInWithApple(
+        idToken: String,
+        rawNonce: String,
+        displayName: String?
+    ) async -> AuthSession? {
+        guard !idToken.isEmpty, !rawNonce.isEmpty else {
+            uiState = .error("Apple sign-in did not return a valid credential.")
+            return nil
+        }
+
+        uiState = .loading
+        defer {
+            if case .loading = uiState {
+                uiState = .idle
+            }
+        }
+
+        do {
+            return try await authRepository.signInWithApple(
+                idToken: idToken,
+                rawNonce: rawNonce,
+                displayName: displayName
+            )
+        } catch {
+            uiState = .error(error.localizedDescription)
+            return nil
+        }
+    }
+
+    // MARK: - Email and Password Login
 
     public func login() async -> AuthSession? {
 
