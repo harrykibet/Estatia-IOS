@@ -73,6 +73,7 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
             throw AuthRemoteDataSourceError.authenticatedUserRequired
         }
 
+        let shouldSeedDisplayName = currentUser.displayName?.isEmpty ?? true
         let credential = OAuthProvider.appleCredential(
             withIDToken: idToken,
             rawNonce: rawNonce,
@@ -80,9 +81,9 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
         )
         let result = try await currentUser.link(with: credential)
 
-        let displayName = currentUser.displayName?.isEmpty == false
-            ? nil
-            : normalizedAppleDisplayName(fullName)
+        let displayName = shouldSeedDisplayName
+            ? normalizedAppleDisplayName(fullName)
+            : nil
         try await synchronizePublicProfile(
             result.user,
             initialDisplayName: displayName
