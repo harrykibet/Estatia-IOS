@@ -15,12 +15,12 @@ enum AppleSignInNonceError: Error {
  * Firebase verifies the Apple identity token, preventing replay of a token
  * minted for a different sign-in request.
  */
-enum AppleSignInNonce {
+public enum AppleSignInNonce {
     private static let characters = Array(
         "0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._"
     )
 
-    static func makeRawNonce(length: Int = 32) throws -> String {
+    public static func makeRawNonce(length: Int = 32) throws -> String {
         guard length > 0 else {
             throw AppleSignInNonceError.secureRandomGenerationFailed
         }
@@ -41,7 +41,7 @@ enum AppleSignInNonce {
         }.map(String.init).joined()
     }
 
-    static func sha256(_ value: String) -> String {
+    public static func sha256(_ value: String) -> String {
         SHA256.hash(data: Data(value.utf8))
             .map { String(format: "%02x", $0) }
             .joined()
