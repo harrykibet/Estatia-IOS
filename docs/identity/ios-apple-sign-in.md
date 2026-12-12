@@ -34,7 +34,7 @@ The backend's authenticated profile synchronization callable enforces App Check.
 - Debug builds use `AppCheckDebugProviderFactory`. On the simulator (and debug-signed devices), the Firebase SDK generates a local debug token.
 - Release builds use `AppAttestProviderFactory` and the App Attest entitlement.
 - The debug token must be copied from the local Xcode console and registered manually in Firebase Console > App Check > Apps > Manage debug tokens. Never commit it, put it in source code, or ship the Debug provider to users.
-- The App Attest environment entitlement is set to `production`, because Firebase App Check does not accept App Attest sandbox attestations. Enable App Attest for the App ID in Apple Developer and regenerate the provisioning profile before producing a device-signed build.
+- The App Attest entitlement is build-configuration-specific: Debug uses `development` (while the Firebase debug provider is active), and Release uses `production`. Firebase App Check does not accept App Attest sandbox attestations for production. Enable App Attest for the App ID in Apple Developer and regenerate the development and distribution provisioning profiles before device builds.
 - Do not enable enforcement for additional Firebase products as part of this code change without reviewing App Check metrics and all active clients.
 
 No debug token, Apple credential, App Check secret, or production Firebase configuration is committed by this PR.
