@@ -1,11 +1,12 @@
 import Testing
+import Foundation
 import CoreAppData
 import CoreModel
 import CoreNetwork
 
 private actor MockAuthRemoteDataSource: AuthRemoteDataSource {
-    private var appleSignInArguments: (idToken: String, rawNonce: String, displayName: String?)?
-    private var appleLinkArguments: (idToken: String, rawNonce: String, displayName: String?)?
+    private var appleSignInArguments: (idToken: String, rawNonce: String, fullName: PersonNameComponents?)?
+    private var appleLinkArguments: (idToken: String, rawNonce: String, fullName: PersonNameComponents?)?
 
     func signIn(email: String, password: String) async throws -> AuthSession {
         .unauthenticated
@@ -22,27 +23,27 @@ private actor MockAuthRemoteDataSource: AuthRemoteDataSource {
     func signInWithApple(
         idToken: String,
         rawNonce: String,
-        displayName: String?
+        fullName: PersonNameComponents?
     ) async throws -> AuthSession {
-        appleSignInArguments = (idToken, rawNonce, displayName)
+        appleSignInArguments = (idToken, rawNonce, fullName)
         return .unauthenticated
     }
 
     func linkAppleAccount(
         idToken: String,
         rawNonce: String,
-        displayName: String?
+        fullName: PersonNameComponents?
     ) async throws -> AuthSession {
-        appleLinkArguments = (idToken, rawNonce, displayName)
+        appleLinkArguments = (idToken, rawNonce, fullName)
         return .unauthenticated
     }
 
     func signOut() async throws {}
     func currentSession() async throws -> AuthSession { .unauthenticated }
-    func lastAppleSignIn() -> (idToken: String, rawNonce: String, displayName: String?)? {
+    func lastAppleSignIn() -> (idToken: String, rawNonce: String, fullName: PersonNameComponents?)? {
         appleSignInArguments
     }
-    func lastAppleLink() -> (idToken: String, rawNonce: String, displayName: String?)? {
+    func lastAppleLink() -> (idToken: String, rawNonce: String, fullName: PersonNameComponents?)? {
         appleLinkArguments
     }
 }
@@ -51,16 +52,21 @@ private actor MockAuthRemoteDataSource: AuthRemoteDataSource {
     let remote = MockAuthRemoteDataSource()
     let repository = RemoteAuthRepository(remote: remote)
 
+    var fullName = PersonNameComponents()
+    fullName.givenName = "Estatia"
+    fullName.familyName = "User"
+
     _ = try await repository.signInWithApple(
         idToken: "apple-id-token",
         rawNonce: "original-random-nonce",
-        displayName: "Estatia User"
+        fullName: fullName
     )
 
     let arguments = await remote.lastAppleSignIn()
     #expect(arguments?.idToken == "apple-id-token")
     #expect(arguments?.rawNonce == "original-random-nonce")
-    #expect(arguments?.displayName == "Estatia User")
+    #expect(arguments?.fullName?.givenName == "Estatia")
+    #expect(arguments?.fullName?.familyName == "User")
 }
 
 @Test func authRepositoryForwardsAppleAccountLinkWithoutChangingIdentity() async throws {
@@ -70,11 +76,11 @@ private actor MockAuthRemoteDataSource: AuthRemoteDataSource {
     _ = try await repository.linkAppleAccount(
         idToken: "apple-link-id-token",
         rawNonce: "link-request-nonce",
-        displayName: nil
+        fullName: nil
     )
 
     let arguments = await remote.lastAppleLink()
     #expect(arguments?.idToken == "apple-link-id-token")
     #expect(arguments?.rawNonce == "link-request-nonce")
-    #expect(arguments?.displayName == nil)
+    #expect(arguments?.fullName == nil)
 }
