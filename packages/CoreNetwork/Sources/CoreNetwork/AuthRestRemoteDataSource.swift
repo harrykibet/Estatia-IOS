@@ -32,7 +32,7 @@ public final class AuthRestRemoteDataSource: AuthRemoteDataSource {
     public func signUp(
         email: String,
         password: String,
-        fullName: PersonNameComponents?
+        displayName: String?
     ) async throws -> AuthSession {
         let payload = SignUpPayload(
             email: email,
