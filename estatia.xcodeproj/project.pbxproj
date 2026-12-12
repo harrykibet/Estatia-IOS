@@ -336,6 +336,9 @@
 							com.apple.SignInWithApple = {
 								enabled = 1;
 							};
+							com.apple.DeviceCheck = {
+								enabled = 1;
+							};
 						};
 					};
 					5AA8A65F2DC3952200F71CEF = {
