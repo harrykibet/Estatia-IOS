@@ -24,7 +24,7 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
     public func signUp(
         email: String,
         password: String,
-        displayName: String?
+        fullName: PersonNameComponents?
     ) async throws -> AuthSession {
         let result = try await Auth.auth().createUser(
             withEmail: email,
@@ -47,15 +47,16 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
     public func signInWithApple(
         idToken: String,
         rawNonce: String,
-        displayName: String?
+        fullName: PersonNameComponents?
     ) async throws -> AuthSession {
-        let credential = OAuthProvider.credential(
-            withProviderID: "apple.com",
-            idToken: idToken,
-            rawNonce: rawNonce
+        let credential = OAuthProvider.appleCredential(
+            withIDToken: idToken,
+            rawNonce: rawNonce,
+            fullName: fullName
         )
         let result = try await Auth.auth().signIn(with: credential)
 
+        let displayName = normalizedAppleDisplayName(fullName)
         try await applyAppleDisplayName(displayName, to: result.user)
         try await synchronizePublicProfile(
             result.user,
@@ -67,19 +68,20 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
     public func linkAppleAccount(
         idToken: String,
         rawNonce: String,
-        displayName: String?
+        fullName: PersonNameComponents?
     ) async throws -> AuthSession {
         guard let currentUser = Auth.auth().currentUser else {
             throw AuthRemoteDataSourceError.authenticatedUserRequired
         }
 
-        let credential = OAuthProvider.credential(
-            withProviderID: "apple.com",
-            idToken: idToken,
-            rawNonce: rawNonce
+        let credential = OAuthProvider.appleCredential(
+            withIDToken: idToken,
+            rawNonce: rawNonce,
+            fullName: fullName
         )
         let result = try await currentUser.link(with: credential)
 
+        let displayName = normalizedAppleDisplayName(fullName)
         try await applyAppleDisplayName(displayName, to: result.user)
         try await synchronizePublicProfile(
             result.user,
@@ -130,7 +132,7 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
     }
 
     private func applyAppleDisplayName(
-        _ displayName: String?,
+        _ fullName: PersonNameComponents?,
         to user: FirebaseAuth.User
     ) async throws {
         guard
