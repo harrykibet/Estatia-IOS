@@ -10,6 +10,13 @@ import FirebaseCore
 import FirebaseAppCheck
 import CorePlayerUI
 
+/// Creates the App Attest provider used by signed Release builds.
+private final class EstatiaAppAttestProviderFactory: NSObject, AppCheckProviderFactory {
+    func createProvider(with app: FirebaseApp) -> AppCheckProvider? {
+        AppAttestProvider(app: app)
+    }
+}
+
 @MainActor
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(
@@ -22,7 +29,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         let appCheckProviderFactory = AppCheckDebugProviderFactory()
         #else
         // Physical production devices use Apple's App Attest attestation.
-        let appCheckProviderFactory = AppAttestProviderFactory()
+        let appCheckProviderFactory = EstatiaAppAttestProviderFactory()
         #endif
         AppCheck.setAppCheckProviderFactory(appCheckProviderFactory)
 
