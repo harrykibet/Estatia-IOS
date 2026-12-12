@@ -1,52 +1,7 @@
 import AuthenticationServices
-import CryptoKit
 import Foundation
-import Security
 import SwiftUI
-
-enum AppleSignInNonceError: Error {
-    case secureRandomGenerationFailed
-}
-
-/**
- * Generates the nonce pair required by Apple's sign-in flow and Firebase Auth.
- *
- * Apple receives only the SHA-256 digest. The original nonce is retained until
- * Firebase verifies the Apple identity token, preventing replay of a token
- * minted for a different sign-in request.
- */
-public enum AppleSignInNonce {
-    private static let characters = Array(
-        "0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._"
-    )
-
-    public static func makeRawNonce(length: Int = 32) throws -> String {
-        guard length > 0 else {
-            throw AppleSignInNonceError.secureRandomGenerationFailed
-        }
-
-        var randomBytes = [UInt8](repeating: 0, count: length)
-        let status = SecRandomCopyBytes(
-            kSecRandomDefault,
-            randomBytes.count,
-            &randomBytes
-        )
-
-        guard status == errSecSuccess else {
-            throw AppleSignInNonceError.secureRandomGenerationFailed
-        }
-
-        return randomBytes.map { byte in
-            characters[Int(byte) % characters.count]
-        }.map(String.init).joined()
-    }
-
-    public static func sha256(_ value: String) -> String {
-        SHA256.hash(data: Data(value.utf8))
-            .map { String(format: "%02x", $0) }
-            .joined()
-    }
-}
+import CoreSecurity
 
 /**
  * Native Sign in with Apple control.
