@@ -38,7 +38,7 @@ public final class LoginViewModel: ObservableObject {
     public func signInWithApple(
         idToken: String,
         rawNonce: String,
-        displayName: String?
+        fullName: PersonNameComponents?
     ) async -> AuthSession? {
         guard !idToken.isEmpty, !rawNonce.isEmpty else {
             uiState = .error("Apple sign-in did not return a valid credential.")
@@ -56,7 +56,7 @@ public final class LoginViewModel: ObservableObject {
             return try await authRepository.signInWithApple(
                 idToken: idToken,
                 rawNonce: rawNonce,
-                displayName: displayName
+                fullName: fullName
             )
         } catch {
             uiState = .error(error.localizedDescription)
