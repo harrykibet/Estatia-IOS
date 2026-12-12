@@ -14,6 +14,18 @@ public protocol AuthRepository: Repository {
         password: String,
         displayName: String?
     ) async throws -> AuthSession
+
+    func signInWithApple(
+        idToken: String,
+        rawNonce: String,
+        displayName: String?
+    ) async throws -> AuthSession
+
+    func linkAppleAccount(
+        idToken: String,
+        rawNonce: String,
+        displayName: String?
+    ) async throws -> AuthSession
     
     func sendEmailVerification() async throws
     
@@ -60,6 +72,30 @@ public actor RemoteAuthRepository: AuthRepository {
         try await remote.signUp(email: email, password: password, displayName: displayName)
     }
     
+    public func signInWithApple(
+        idToken: String,
+        rawNonce: String,
+        displayName: String?
+    ) async throws -> AuthSession {
+        try await remote.signInWithApple(
+            idToken: idToken,
+            rawNonce: rawNonce,
+            displayName: displayName
+        )
+    }
+
+    public func linkAppleAccount(
+        idToken: String,
+        rawNonce: String,
+        displayName: String?
+    ) async throws -> AuthSession {
+        try await remote.linkAppleAccount(
+            idToken: idToken,
+            rawNonce: rawNonce,
+            displayName: displayName
+        )
+    }
+
     public func signOut() async throws {
         try await remote.signOut()
     }
