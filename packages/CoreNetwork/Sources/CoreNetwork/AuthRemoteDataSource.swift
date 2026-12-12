@@ -19,7 +19,7 @@ public protocol AuthRemoteDataSource: Sendable {
     func signUp(
         email: String,
         password: String,
-        fullName: PersonNameComponents?
+        displayName: String?
     ) async throws -> AuthSession
 
     /// Authenticates a user with an Apple identity token and its original nonce.
