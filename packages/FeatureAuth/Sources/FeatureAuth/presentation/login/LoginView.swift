@@ -44,11 +44,11 @@ public struct LoginView: View {
         VStack(spacing: 16) {
             AppleSignInButton(
                 isLoading: viewModel.uiState.isLoading
-            ) { idToken, rawNonce, displayName in
+            ) { idToken, rawNonce, fullName in
                 guard let session = await viewModel.signInWithApple(
                     idToken: idToken,
                     rawNonce: rawNonce,
-                    displayName: displayName
+                    fullName: fullName
                 ) else {
                     return
                 }
