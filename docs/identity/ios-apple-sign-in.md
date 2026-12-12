@@ -9,8 +9,8 @@ The iOS client now has the native Sign in with Apple credential-acquisition path
 1. The native SignInWithAppleButton starts Apple's AuthenticationServices flow.
 2. Estatia generates a fresh cryptographically secure nonce for each request.
 3. The button sends only SHA-256(rawNonce) to Apple. The original nonce stays in memory for this one authentication attempt.
-4. iOS reads Apple's ID token and passes the ID token, original nonce, and first-sign-in display name to AuthRepository.
-5. FirebaseAuthRemoteDataSource creates an Apple OAuth credential and signs in with Firebase Authentication / Identity Platform.
+4. iOS reads Apple's ID token and passes the ID token, original nonce, and original PersonNameComponents to AuthRepository.
+5. FirebaseAuthRemoteDataSource creates the credential with Firebase's Apple-specific OAuthProvider.appleCredential(withIDToken:rawNonce:fullName:) API. Passing the original fullName matters because Apple may provide the name only on first authorization. The adapter derives a display-name string for the user profile separately, then signs in with Firebase Authentication / Identity Platform.
 6. Firebase returns the Firebase user and UID. The client synchronizes the allowed public display profile through the existing syncUserProfile callable.
 7. Protected Estatia API requests must later send the Firebase Authentication ID token as Authorization: Bearer <Firebase ID token>. Never send Apple's raw ID token or authorization code to the Estatia API.
 
