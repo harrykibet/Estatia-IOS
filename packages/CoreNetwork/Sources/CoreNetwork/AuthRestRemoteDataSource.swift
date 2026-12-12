@@ -47,6 +47,24 @@ public final class AuthRestRemoteDataSource: AuthRemoteDataSource {
         return makeSession(for: user)
     }
 
+    public func signInWithApple(
+        idToken: String,
+        rawNonce: String,
+        fullName: PersonNameComponents?
+    ) async throws -> AuthSession {
+        // Apple identity is currently exchanged through Firebase Auth/GIP.
+        // Do not send raw Apple tokens to the Estatia REST API.
+        throw AuthRemoteDataSourceError.identityProviderNotSupported
+    }
+
+    public func linkAppleAccount(
+        idToken: String,
+        rawNonce: String,
+        fullName: PersonNameComponents?
+    ) async throws -> AuthSession {
+        throw AuthRemoteDataSourceError.identityProviderNotSupported
+    }
+
     public func signOut() async throws {
         _ = try await client.post("/auth/signout", body: nil)
     }

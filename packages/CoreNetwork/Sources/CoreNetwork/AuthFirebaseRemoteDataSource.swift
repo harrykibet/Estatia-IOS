@@ -44,6 +44,53 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
         return mapAuthSession(from: result.user)
     }
 
+    public func signInWithApple(
+        idToken: String,
+        rawNonce: String,
+        fullName: PersonNameComponents?
+    ) async throws -> AuthSession {
+        let credential = OAuthProvider.appleCredential(
+            withIDToken: idToken,
+            rawNonce: rawNonce,
+            fullName: fullName
+        )
+        let result = try await Auth.auth().signIn(with: credential)
+
+        let displayName = normalizedAppleDisplayName(fullName)
+        try await synchronizePublicProfile(
+            result.user,
+            initialDisplayName: displayName
+        )
+        return mapAuthSession(from: result.user)
+    }
+
+    public func linkAppleAccount(
+        idToken: String,
+        rawNonce: String,
+        fullName: PersonNameComponents?
+    ) async throws -> AuthSession {
+        guard let currentUser = Auth.auth().currentUser else {
+            throw AuthRemoteDataSourceError.authenticatedUserRequired
+        }
+
+        let shouldSeedDisplayName = currentUser.displayName?.isEmpty ?? true
+        let credential = OAuthProvider.appleCredential(
+            withIDToken: idToken,
+            rawNonce: rawNonce,
+            fullName: fullName
+        )
+        let result = try await currentUser.link(with: credential)
+
+        let displayName = shouldSeedDisplayName
+            ? normalizedAppleDisplayName(fullName)
+            : nil
+        try await synchronizePublicProfile(
+            result.user,
+            initialDisplayName: displayName
+        )
+        return mapAuthSession(from: result.user)
+    }
+
     public func signOut() async throws {
         try Auth.auth().signOut()
         synchronizedUIDs.removeAll()
@@ -71,7 +118,7 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
         _ user: FirebaseAuth.User,
         initialDisplayName: String? = nil
     ) async throws {
-        guard !synchronizedUIDs.contains(user.uid) else {
+        guard !synchronizedUIDs.contains(user.uid) || initialDisplayName != nil else {
             return
         }
 
@@ -85,13 +132,29 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
         synchronizedUIDs.insert(user.uid)
     }
 
+    private func normalizedAppleDisplayName(
+        _ fullName: PersonNameComponents?
+    ) -> String? {
+        guard let fullName else {
+            return nil
+        }
+
+        let value = PersonNameComponentsFormatter()
+            .string(from: fullName)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
+    }
+
     private func mapAuthSession(
         from user: FirebaseAuth.User
     ) -> AuthSession {
         let appUser = mapFirebaseUser(user)
+        let isAppleAuthenticated = user.providerData.contains {
+            $0.providerID == "apple.com"
+        }
         let status: AuthStatus
 
-        if user.isEmailVerified {
+        if user.isEmailVerified || isAppleAuthenticated {
             status = .authenticated
         } else {
             status = .pendingVerification(.email)

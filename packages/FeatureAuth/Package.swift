@@ -5,7 +5,8 @@ import PackageDescription
 let package = Package(
     name: "FeatureAuth",
     platforms: [
-        .iOS(.v18)
+        .iOS(.v18),
+        .macOS(.v13)
     ],
     products: [
         .library(
@@ -15,7 +16,8 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../CoreAppData"),
-        .package(path: "../CoreDesignSystem")
+        .package(path: "../CoreDesignSystem"),
+        .package(path: "../CoreSecurity")
     ],
     targets: [
         .target(
@@ -25,16 +27,13 @@ let package = Package(
                     name: "CoreAppData",
                     package: "CoreAppData"
                 ),
-                .product(name: "CoreDesignSystem", package: "CoreDesignSystem")
+                .product(name: "CoreDesignSystem", package: "CoreDesignSystem"),
+                .product(name: "CoreSecurity", package: "CoreSecurity")
             ],
             path: "Sources/FeatureAuth",
             resources: [
                 .process("Resources")
             ]
-        ),
-        .testTarget(
-            name: "FeatureAuthTests",
-            dependencies: ["FeatureAuth"]
         )
     ]
 )

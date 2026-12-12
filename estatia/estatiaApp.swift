@@ -7,7 +7,15 @@
 
 import SwiftUI
 import FirebaseCore
+import FirebaseAppCheck
 import CorePlayerUI
+
+/// Creates the App Attest provider used by signed Release builds.
+private final class EstatiaAppAttestProviderFactory: NSObject, AppCheckProviderFactory {
+    func createProvider(with app: FirebaseApp) -> AppCheckProvider? {
+        AppAttestProvider(app: app)
+    }
+}
 
 @MainActor
 class AppDelegate: NSObject, UIApplicationDelegate {
@@ -15,6 +23,17 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil
     ) -> Bool {
+        #if DEBUG
+        // Simulator and developer builds use a locally registered App Check
+        // debug token. Never use this provider in a production app build.
+        let appCheckProviderFactory = AppCheckDebugProviderFactory()
+        #else
+        // Physical production devices use Apple's App Attest attestation.
+        let appCheckProviderFactory = EstatiaAppAttestProviderFactory()
+        #endif
+        AppCheck.setAppCheckProviderFactory(appCheckProviderFactory)
+
+        // App Check must be configured before any Firebase service is initialized.
         FirebaseApp.configure()
         return true
     }

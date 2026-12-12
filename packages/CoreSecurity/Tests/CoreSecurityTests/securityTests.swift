@@ -1,6 +1,12 @@
 import Testing
-@testable import security
+@testable import CoreSecurity
 
-@Test func example() async throws {
-    // Write your test here and use APIs like `#expect(...)` to check expected conditions.
+@Test func inMemorySecureStoreRoundTripsAndDeletesValues() throws {
+    let store = InMemorySecureStore()
+
+    try store.save("session-token", forKey: "session")
+    #expect(try store.read(forKey: "session") == "session-token")
+
+    try store.delete(forKey: "session")
+    #expect(try store.read(forKey: "session") == nil)
 }

@@ -1,7 +1,7 @@
 import Testing
-import model
-import network
-@testable import data
+import CoreModel
+import CoreNetwork
+@testable import CoreAppData
 
 @Test func userRepositoryForwardsFavorites() async throws {
     let remote = MockUserRemoteDataSource()
@@ -24,7 +24,7 @@ import network
     #expect(remote.lastSearch?.filters.county == "King")
 }
 
-final class MockUserRemoteDataSource: UserRemoteDataSource {
+final class MockUserRemoteDataSource: UserRemoteDataSource, @unchecked Sendable {
     var lastAddedFavorite: (userId: String, propertyId: String)?
 
     func fetchUser(id: String) async throws -> User {
@@ -48,7 +48,7 @@ final class MockUserRemoteDataSource: UserRemoteDataSource {
     func removeFavoriteProperty(userId: String, propertyId: String) async throws {}
 }
 
-final class MockPropertyRemoteDataSource: PropertyRemoteDataSource {
+final class MockPropertyRemoteDataSource: PropertyRemoteDataSource, @unchecked Sendable {
     var lastSearch: (query: String?, filters: PropertySearchFilters)?
 
     func fetchProperty(id: String) async throws -> PropertyModel {
