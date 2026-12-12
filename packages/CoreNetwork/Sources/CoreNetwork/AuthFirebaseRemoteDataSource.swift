@@ -44,6 +44,50 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
         return mapAuthSession(from: result.user)
     }
 
+    public func signInWithApple(
+        idToken: String,
+        rawNonce: String,
+        displayName: String?
+    ) async throws -> AuthSession {
+        let credential = OAuthProvider.credential(
+            withProviderID: "apple.com",
+            idToken: idToken,
+            rawNonce: rawNonce
+        )
+        let result = try await Auth.auth().signIn(with: credential)
+
+        try await applyAppleDisplayName(displayName, to: result.user)
+        try await synchronizePublicProfile(
+            result.user,
+            initialDisplayName: displayName
+        )
+        return mapAuthSession(from: result.user)
+    }
+
+    public func linkAppleAccount(
+        idToken: String,
+        rawNonce: String,
+        displayName: String?
+    ) async throws -> AuthSession {
+        guard let currentUser = Auth.auth().currentUser else {
+            throw AuthRemoteDataSourceError.authenticatedUserRequired
+        }
+
+        let credential = OAuthProvider.credential(
+            withProviderID: "apple.com",
+            idToken: idToken,
+            rawNonce: rawNonce
+        )
+        let result = try await currentUser.link(with: credential)
+
+        try await applyAppleDisplayName(displayName, to: result.user)
+        try await synchronizePublicProfile(
+            result.user,
+            initialDisplayName: displayName
+        )
+        return mapAuthSession(from: result.user)
+    }
+
     public func signOut() async throws {
         try Auth.auth().signOut()
         synchronizedUIDs.removeAll()
@@ -85,13 +129,35 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
         synchronizedUIDs.insert(user.uid)
     }
 
+    private func applyAppleDisplayName(
+        _ displayName: String?,
+        to user: FirebaseAuth.User
+    ) async throws {
+        guard
+            let displayName = displayName?.trimmingCharacters(
+                in: .whitespacesAndNewlines
+            ),
+            !displayName.isEmpty,
+            user.displayName?.isEmpty ?? true
+        else {
+            return
+        }
+
+        let changeRequest = user.createProfileChangeRequest()
+        changeRequest.displayName = displayName
+        try await changeRequest.commitChanges()
+    }
+
     private func mapAuthSession(
         from user: FirebaseAuth.User
     ) -> AuthSession {
         let appUser = mapFirebaseUser(user)
+        let isAppleAuthenticated = user.providerData.contains {
+            $0.providerID == "apple.com"
+        }
         let status: AuthStatus
 
-        if user.isEmailVerified {
+        if user.isEmailVerified || isAppleAuthenticated {
             status = .authenticated
         } else {
             status = .pendingVerification(.email)
