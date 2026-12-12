@@ -19,7 +19,7 @@ public protocol AuthRemoteDataSource: Sendable {
     func signUp(
         email: String,
         password: String,
-        displayName: String?
+        fullName: PersonNameComponents?
     ) async throws -> AuthSession
 
     /// Authenticates a user with an Apple identity token and its original nonce.
@@ -27,7 +27,7 @@ public protocol AuthRemoteDataSource: Sendable {
     func signInWithApple(
         idToken: String,
         rawNonce: String,
-        displayName: String?
+        fullName: PersonNameComponents?
     ) async throws -> AuthSession
 
     /// Links Apple to the already authenticated Firebase account without
@@ -35,7 +35,7 @@ public protocol AuthRemoteDataSource: Sendable {
     func linkAppleAccount(
         idToken: String,
         rawNonce: String,
-        displayName: String?
+        fullName: PersonNameComponents?
     ) async throws -> AuthSession
 
     func signOut() async throws
