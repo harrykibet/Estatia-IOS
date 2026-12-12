@@ -57,7 +57,6 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
         let result = try await Auth.auth().signIn(with: credential)
 
         let displayName = normalizedAppleDisplayName(fullName)
-        try await applyAppleDisplayName(displayName, to: result.user)
         try await synchronizePublicProfile(
             result.user,
             initialDisplayName: displayName
@@ -82,7 +81,6 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
         let result = try await currentUser.link(with: credential)
 
         let displayName = normalizedAppleDisplayName(fullName)
-        try await applyAppleDisplayName(displayName, to: result.user)
         try await synchronizePublicProfile(
             result.user,
             initialDisplayName: displayName
@@ -142,25 +140,6 @@ public actor FirebaseAuthRemoteDataSource: AuthRemoteDataSource {
             .string(from: fullName)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return value.isEmpty ? nil : value
-    }
-
-    private func applyAppleDisplayName(
-        _ displayName: String?,
-        to user: FirebaseAuth.User
-    ) async throws {
-        guard
-            let displayName = displayName?.trimmingCharacters(
-                in: .whitespacesAndNewlines
-            ),
-            !displayName.isEmpty,
-            user.displayName?.isEmpty ?? true
-        else {
-            return
-        }
-
-        let changeRequest = user.createProfileChangeRequest()
-        changeRequest.displayName = displayName
-        try await changeRequest.commitChanges()
     }
 
     private func mapAuthSession(
