@@ -27,6 +27,18 @@ Use the App ID for the existing bundle identifier com.application.estatia:
 
 This repository change cannot enable the capability in the Apple Developer account or regenerate the private provisioning profiles.
 
+## Firebase App Check
+
+The backend's authenticated profile synchronization callable enforces App Check. The iOS app therefore configures App Check before `FirebaseApp.configure()`:
+
+- Debug builds use `AppCheckDebugProviderFactory`. On the simulator (and debug-signed devices), the Firebase SDK generates a local debug token.
+- Release builds use `AppAttestProviderFactory` and the App Attest entitlement.
+- The debug token must be copied from the local Xcode console and registered manually in Firebase Console > App Check > Apps > Manage debug tokens. Never commit it, put it in source code, or ship the Debug provider to users.
+- The App Attest environment entitlement is set to `production`, because Firebase App Check does not accept App Attest sandbox attestations. Enable App Attest for the App ID in Apple Developer and regenerate the provisioning profile before producing a device-signed build.
+- Do not enable enforcement for additional Firebase products as part of this code change without reviewing App Check metrics and all active clients.
+
+No debug token, Apple credential, App Check secret, or production Firebase configuration is committed by this PR.
+
 ## Identity Platform / Firebase configuration
 
 In the same Firebase project used by the iOS app and backend:
