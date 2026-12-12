@@ -12,7 +12,7 @@ public protocol AuthRepository: Repository {
     func signUp(
         email: String,
         password: String,
-        fullName: PersonNameComponents?
+        displayName: String?
     ) async throws -> AuthSession
 
     func signInWithApple(
@@ -68,8 +68,8 @@ public actor RemoteAuthRepository: AuthRepository {
         try await remote.signIn(email: email, password: password)
     }
     
-    public func signUp(email: String, password: String, fullName: PersonNameComponents?) async throws -> AuthSession {
-        try await remote.signUp(email: email, password: password, fullName: fullName)
+    public func signUp(email: String, password: String, displayName: String?) async throws -> AuthSession {
+        try await remote.signUp(email: email, password: password, displayName: displayName)
     }
     
     public func signInWithApple(
